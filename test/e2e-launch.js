@@ -41,7 +41,9 @@ fs.writeFileSync(path.join(root, ".vscode", "launch.json"), JSON.stringify({
 // Key, rules and encrypted file ready: that path is covered by e2e-guide.js.
 const tool = (command, args, input) => execFileSync(command, args, { env, input, cwd: home }).toString();
 const key = tool("age-keygen", []).match(/^AGE-SECRET-KEY-\S+$/m)[0];
-fs.writeFileSync(path.join(home, "fake-keychain"), `${key}\n`);
+const keyFile = process.platform === "darwin" ? path.join(home, "fake-keychain") : path.join(home, ".config", "sops", "age", "keys.txt");
+fs.mkdirSync(path.dirname(keyFile), { recursive: true });
+fs.writeFileSync(keyFile, `${key}\n`);
 fs.mkdirSync(secrets);
 fs.writeFileSync(path.join(secrets, "demo.enc.env"), tool("sops",
   ["encrypt", "--age", tool("age-keygen", ["-y"], key).trim(), "--input-type", "dotenv", "--output-type", "dotenv", "--filename-override", "demo.enc.env"], `PASS=${SECRET}\n`));

@@ -5,7 +5,10 @@ const { execFileSync, spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const APP = process.env.VSCODE_APP ?? "/Applications/Visual Studio Code.app";
+const isMac = process.platform === "darwin";
+const APP = process.env.VSCODE_APP ?? (isMac ? "/Applications/Visual Studio Code.app" : "/usr/share/code");
+const [CLI, BINARY] = (isMac ? ["Contents/Resources/app/bin/code", "Contents/MacOS/Code"] : ["bin/code", "code"]).map((name) => path.join(APP, name));
+const SANDBOX = process.getuid() === 0 ? ["--no-sandbox"] : []; // containers run as root
 const PORT = 20000 + (process.pid % 20000); // lets tests run in parallel
 async function until(check, what) {
   for (let i = 0; i < 80; i++) {
@@ -81,16 +84,17 @@ async function withVSCode(dir, baseEnv, scenario, folder) {
   // Keeps VS Code from resolving the environment with a login shell, which would ignore the test PATH.
   env.VSCODE_CLI = "1";
   const profile = [`--user-data-dir=${dir}/profile`, `--extensions-dir=${dir}/extensions`];
-  const cli = (...args) => execFileSync(`${APP}/Contents/Resources/app/bin/code`, [...profile, ...args], { env, stdio: "ignore" });
+  const cli = (...args) => execFileSync(CLI, [...profile, ...SANDBOX, ...args], { env, stdio: "ignore" });
 
   const { version } = require("../package.json");
-  cli("--install-extension", path.join(__dirname, `../sops-dotenv-editor-${version}.vsix`));
+  cli("--install-extension", path.join(__dirname, `../sops-dotenv-editor-${process.platform}-${process.arch}-${version}.vsix`));
   fs.mkdirSync(`${dir}/profile/User`, { recursive: true });
   fs.writeFileSync(`${dir}/profile/User/settings.json`,
     JSON.stringify({ "window.dialogStyle": "custom", "files.simpleDialog.enable": true }));
-  const app = spawn(`${APP}/Contents/MacOS/Code`, [
+  const app = spawn(BINARY, [
     ...profile, `--remote-debugging-port=${PORT}`,
     "--use-mock-keychain", // with a fake HOME, macOS would show a keychain-not-found dialog
+    ...SANDBOX,
     "--disable-workspace-trust", "--skip-welcome",
     "--skip-release-notes", "--disable-updates", "--disable-telemetry",
     ...(folder ? [folder] : []),
@@ -126,4 +130,4 @@ function finish(promise, dir) {
     });
 }
 
-module.exports = { COMMAND: 4, filesWith, finish, sleep, until, withVSCode };
+module.exports = { COMMAND: isMac ? 4 : 2, filesWith, finish, sleep, until, withVSCode };

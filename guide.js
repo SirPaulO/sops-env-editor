@@ -35,7 +35,7 @@ async function refresh() {
 }
 
 function installTools() {
-  if (process.platform !== "darwin") return vscode.env.openExternal(vscode.Uri.parse("https://getsops.io/docs/#download"));
+  if (process.platform !== "darwin") throw new Error("Install sops and age with your distribution's package manager or from their release pages.");
   const terminal = vscode.window.createTerminal("Install sops and age");
   terminal.show();
   terminal.sendText("brew install sops age && brew upgrade sops age; brew install age-plugin-se");
@@ -189,7 +189,7 @@ async function shareFile(resource) {
   if (await setup.exists(target.fsPath)) throw new Error(`${target.fsPath} already exists. Choose another name.`);
   if (envfile.formatOf(target.fsPath) !== envfile.formatOf(source.fsPath)) throw new Error("The copy must keep the extension of the original.");
   await envfile.addRecipients(source.fsPath, keys.split(/[\s,]+/).filter(Boolean), target.fsPath);
-  const show = "Reveal in Finder";
+  const show = "Reveal File";
   if (await showInformationMessage(`Encrypted for both of you: ${target.fsPath}. It is safe to send.`, show) === show) {
     await vscode.commands.executeCommand("revealFileInOS", target);
   }

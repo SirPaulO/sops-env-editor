@@ -16,7 +16,7 @@ const ENCRYPTED = { dotenv: /^sops_mac=ENC\[/m, yaml: /^\s+mac: ENC\[/m, json: /
 function encryptError(error, stderr, format) {
   if (error.code === 203) return "\"sops\" is reserved at the root of the file. If the file is already encrypted, open it directly.";
   if (/failed to parse input|malformed recipient|invalid recipient/i.test(stderr)) return "One of the public keys is not valid. Check that it was copied in full.";
-  if (/failed to encrypt new data key/.test(stderr)) return "SOPS could not encrypt for one of the public keys in your rules. If any starts with age1tagpq1 (Touch ID), update age with: brew upgrade age";
+  if (/failed to encrypt new data key/.test(stderr)) return "SOPS could not encrypt for one of the public keys in your rules. If any starts with age1tagpq1 (Touch ID), update age.";
   if (/non-string key/.test(stderr)) return "Keys that are numbers or dates must be quoted.";
   if (/^Error unmarshalling file/m.test(stderr)) {
     const line = stderr.match(/\bline (\d+):/)?.[1];

@@ -5,7 +5,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { COMMAND, filesWith, finish, sleep, until, withVSCode } = require("./driver");
 
+const isMac = process.platform === "darwin";
 const { home, env, hasTouchId } = require("./fake-home")();
+const keyFile = isMac ? path.join(home, "fake-keychain") : path.join(home, ".config", "sops", "age", "keys.txt");
 const plain = path.join(home, ".env.demo.prod");
 fs.writeFileSync(plain, 'HOST="db.example.local" # note\nPASS=GUIDE_CANARY\n');
 const plainYaml = path.join(home, "service.yaml");
@@ -33,21 +35,31 @@ async function scenario({ page, webview, screenshot }) {
     `(() => { const i = document.querySelector(".quick-input-widget input[type=text]"); i.focus(); i.select(); return true; })()`, ROOT);
 
   // Safety: do not continue unless the fake Keychain is in use.
-  await until(() => fs.existsSync(path.join(home, "security.log")), "use of the fake Keychain");
+  if (isMac) await until(() => fs.existsSync(path.join(home, "security.log")), "use of the fake Keychain");
 
   await sees("SOPS Env: The age key is missing.");
   await click(BUTTON, "Set Up");
   await sees("Install sops and age");
   await screenshot("guide");
 
-  await step("Create Your Backup Key", "Create Key");
-  await sees("Save a copy in your password manager.");
-  await sleep(300);
-  await screenshot("key");
-  await click(BUTTON, "Cancel"); // not copied: it would use the real clipboard
+  if (!isMac) {
+    // On Linux the user creates the key, with the command shown in the guide.
+    await click(".step-title", "Create Your Key");
+    await screenshot("guide-linux");
+    fs.mkdirSync(path.dirname(keyFile), { recursive: true });
+    execFileSync("age-keygen", ["-o", keyFile], { stdio: "ignore" });
+  } else {
+    await step("Create Your Backup Key", "Create Key");
+    await sees("Save a copy in your password manager.");
+    await sleep(300);
+    await screenshot("key");
+    await click(BUTTON, "Cancel"); // not copied: it would use the real clipboard
+  }
   await step("Choose Who Can Decrypt", "Create Rules");
   await until(() => fs.existsSync(path.join(home, ".config", "sops", "config.yaml")), "rules");
-  if (hasTouchId) {
+  if (!isMac) {
+    // There is no terminal step: sops finds the key by itself.
+  } else if (hasTouchId) {
     await step("Enable Touch ID", "Use Touch ID");
     await sees("Touch ID enabled.");
     await screenshot("touch-id");
@@ -62,7 +74,7 @@ async function scenario({ page, webview, screenshot }) {
   await screenshot("checked");
   await click(BUTTON, "OK");
   const done = `new Set([...document.querySelectorAll("[data-done-step-id].complete")].map((e) => e.dataset.doneStepId)).size`;
-  await until(async () => await page.evaluate(done, ROOT) === 5, "five steps ticked");
+  await until(async () => await page.evaluate(done, ROOT) === (isMac ? 5 : 4), "steps ticked");
 
   await step("Encrypt Your First File", "Choose File");
   await sees("Choose the plaintext file (.env, YAML or JSON)");
@@ -184,7 +196,7 @@ async function scenario({ page, webview, screenshot }) {
 
 finish(withVSCode(home, env, scenario).then(() => {
   assert.deepEqual(filesWith(home, "GUIDE_CANARY"), []);
-  const key = fs.readFileSync(path.join(home, "fake-keychain"), "utf8").trim();
-  assert.deepEqual(filesWith(home, key), [path.join(home, "fake-keychain")]);
+  const key = fs.readFileSync(keyFile, "utf8").match(/AGE-SECRET-KEY-\S+/)[0];
+  assert.deepEqual(filesWith(home, key), [keyFile]);
   console.log("OK: guide completed, no secrets or key on disk");
 }), home);

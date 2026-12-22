@@ -2,29 +2,37 @@
 
 VS Code extension for working with `.env`, YAML and JSON files encrypted with [SOPS](https://getsops.io) and [age](https://age-encryption.org), without storing secrets in plaintext.
 
-- **Edit:** open a `*.enc.env`, `*.enc.yaml`, `*.enc.yml` or `*.enc.json` file, edit it with its values hidden, and `Cmd+S` saves it encrypted.
+- **Edit:** open a `*.enc.env`, `*.enc.yaml`, `*.enc.yml` or `*.enc.json` file, edit it with its values hidden, and `Cmd+S` or `Ctrl+S` saves it encrypted.
 - **Run and debug:** when you press F5, the variables in the `.env` are decrypted in memory and passed to the process. Works with Python and JavaScript/TypeScript.
-- **Touch ID:** decrypt with your fingerprint. The Keychain key stays as a backup.
-- **Setup:** a guide installs and configures everything you need, and warns you if something is missing.
+- **Share:** create a copy encrypted for someone else, without sharing private keys.
+- **Touch ID (macOS):** decrypt with your fingerprint. The Keychain key stays as a backup.
+- **Setup:** a guide walks you through it and warns you if something is missing. On macOS, it also installs and configures everything.
 
 ## Requirements
 
-- macOS with [Homebrew](https://brew.sh)
 - VS Code 1.95 or later
-- `sops` 3.12 or later and `age` (the guide installs them)
-- For Touch ID: a Mac that has it and [`age-plugin-se`](https://github.com/remko/age-plugin-se) (the guide installs it; Homebrew requires macOS 26 or later)
+- `sops` 3.12 or later and `age`
 
-It has not been tested on Linux or Windows. The editor should work if `sops` can already find your key (`SOPS_AGE_KEY_CMD`, `SOPS_AGE_KEY_FILE` or `keys.txt`), but the key and the terminal must be set up by hand.
+| | macOS | Linux |
+|---|---|---|
+| Edit, encrypt, decrypt, share, run and debug | Yes | Yes |
+| Install `sops` and `age` | From the guide, with [Homebrew](https://brew.sh) | By hand |
+| Create and store the key | From the guide, in the Keychain | By hand, in a file or your secrets manager |
+| Touch ID | Yes, with [`age-plugin-se`](https://github.com/remko/age-plugin-se) (Homebrew requires macOS 26 or later) | No |
+
+Windows is not supported.
 
 ## Install
 
-1. Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=SirPaulO.sops-dotenv-editor). You can also download the `.vsix` from the [latest release](https://github.com/SirPaulO/sops-env-editor/releases/latest) and select it in **Extensions** → **…** menu → **Install from VSIX**.
-2. In the Command Palette (`Cmd+Shift+P`), run **SOPS Env: Open Setup Guide**.
+1. Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=SirPaulO.sops-dotenv-editor). You can also download the `.vsix` for your system from the [latest release](https://github.com/SirPaulO/sops-env-editor/releases/latest) (`darwin` is macOS; `arm64` includes Apple silicon) and select it in **Extensions** → **…** menu → **Install from VSIX**.
+2. In the Command Palette (`Cmd+Shift+P` or `Ctrl+Shift+P`), run **SOPS Env: Open Setup Guide**.
 3. Follow the steps. Each one is ticked when it is done.
+
+On Linux, install `sops` and `age` and create your key with the commands shown in the guide. The extension finds the key in `~/.config/sops/age/keys.txt` or through `SOPS_AGE_KEY_CMD`.
 
 When macOS asks for your password to use the Keychain key, choose **Allow**. With **Always Allow**, other programs could read it without you noticing.
 
-## Touch ID
+## Touch ID (macOS)
 
 **SOPS Env: Enable Touch ID** creates a post-quantum key in the Secure Enclave, your Mac's security chip, and adds it to your encryption rules. macOS asks for your password one last time to do this. From then on your fingerprint is used, in the terminal too, without `SOPS_AGE_KEY_CMD`: if it was in your shell, it is removed.
 
@@ -114,9 +122,9 @@ If you share often, create a folder with its own `.sops.yaml` that lists everyon
 
 Removing someone does not undo what they may have already seen: you also need to rotate the credentials.
 
-## What it changes on your Mac
+## What it changes on your computer
 
-Each change happens when you click the corresponding button, except for VS Code's internal data.
+Each change happens when you click the corresponding button, except for VS Code's internal data. The changes to Homebrew, the Keychain, the shell, the clipboard and Touch ID only happen on macOS.
 
 | What | Where | When |
 |---|---|---|
@@ -142,6 +150,8 @@ It never replaces existing keys or encrypted files with new ones. The extension 
 
 **Before deleting the key**, make sure you have a copy or no longer need the files: they cannot be decrypted without it.
 
+On macOS:
+
 ```bash
 security delete-generic-password -s sops-age          # key
 rm ~/Library/Application\ Support/sops/age/keys.txt   # Touch ID reference, if you had no other keys there
@@ -149,6 +159,8 @@ brew uninstall sops age age-plugin-se                 # programs
 ```
 
 Then delete the `SOPS_AGE_KEY_CMD` line from your shell's startup file, `~/.config/sops/config.yaml`, your encrypted files, the `launch.json` configurations and the extension.
+
+On Linux, delete the key and uninstall the programs the same way you added them.
 
 ## Restore the key on another Mac
 
@@ -190,9 +202,9 @@ If you migrated your files from the previous Mac, delete `~/Library/Application 
 ## Development
 
 ```bash
-npm run package      # builds the .vsix
+npm run package      # builds a .vsix for each platform
 npm test             # unit tests; require sops and age
-npm run test:vscode  # macOS: end-to-end runs in VS Code, with a fake HOME and Keychain
+npm run test:vscode  # end-to-end runs in VS Code, with a fake HOME and Keychain
 ```
 
 No runtime dependencies.

@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { test, after } = require("node:test");
@@ -38,6 +39,18 @@ test("sets up a machine from scratch", { skip: process.platform !== "darwin" }, 
   const written = fs.readdirSync(home, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
     .filter((entry) => fs.readFileSync(path.join(entry.parentPath, entry.name), "utf8").includes(key));
   assert.deepEqual(written.map((entry) => entry.name), ["fake-keychain"]);
+});
+
+test("on Linux only the rules are missing once the key exists", { skip: process.platform !== "linux" }, async () => {
+  assert.deepEqual(await pending(), ["key", "shell", "config"]);
+  const identities = path.join(home, ".config", "sops", "age", "keys.txt");
+  fs.mkdirSync(path.dirname(identities), { recursive: true });
+  execFileSync("age-keygen", ["-o", identities], { stdio: "ignore" });
+  assert.deepEqual(await pending(), ["config"]);
+  assert.equal(await setup.createConfig(await setup.publicKey()), true);
+  assert.deepEqual(await pending(), []);
+  await envfile.selfTest(path.join(home, "test.enc.env"));
+  fs.rmSync(path.join(home, ".config"), { recursive: true });
 });
 
 test("Touch ID replaces the password and keeps the Keychain key as a backup", { skip: !hasTouchId && "age-plugin-se is missing" }, async () => {

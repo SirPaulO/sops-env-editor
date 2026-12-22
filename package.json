@@ -2,11 +2,29 @@
   "name": "sops-dotenv-editor",
   "displayName": "SOPS Dotenv Editor",
   "description": "Edit .env, YAML and JSON files encrypted with SOPS, and use the .env ones to run and debug, without writing plaintext to disk.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "SirPaulO",
   "private": true,
   "license": "MIT",
   "icon": "media/icon.png",
+  "categories": [
+    "Other"
+  ],
+  "keywords": [
+    "security",
+    "secrets",
+    "encryption",
+    "sops",
+    "age",
+    "dotenv",
+    "env",
+    "yaml",
+    "json",
+    "keychain",
+    "touch id",
+    "macos",
+    "linux"
+  ],
   "engines": {
     "vscode": "^1.95.0"
   },
@@ -122,7 +140,20 @@
             },
             "completionEvents": [
               "onContext:sopsEnv.tools"
-            ]
+            ],
+            "when": "isMac"
+          },
+          {
+            "id": "toolsLinux",
+            "title": "Install sops and age",
+            "description": "The programs that encrypt and decrypt. Install them with your distribution's package manager or from their release pages.\n[Get sops](https://github.com/getsops/sops/releases)\n[Get age](https://github.com/FiloSottile/age/releases)\nWhen they are installed, update the status.\n[Already Installed](command:sopsEnv.check)",
+            "media": {
+              "markdown": "media/guide/tools-linux.md"
+            },
+            "completionEvents": [
+              "onContext:sopsEnv.tools"
+            ],
+            "when": "isLinux"
           },
           {
             "id": "key",
@@ -133,7 +164,20 @@
             },
             "completionEvents": [
               "onContext:sopsEnv.key"
-            ]
+            ],
+            "when": "isMac"
+          },
+          {
+            "id": "keyLinux",
+            "title": "Create Your Key",
+            "description": "Create it from a terminal with the commands on this page, and save a copy in your password manager. Then update the status.\n[Already Created](command:sopsEnv.check)",
+            "media": {
+              "markdown": "media/guide/key-linux.md"
+            },
+            "completionEvents": [
+              "onContext:sopsEnv.key"
+            ],
+            "when": "isLinux"
           },
           {
             "id": "config",
@@ -156,7 +200,8 @@
             "completionEvents": [
               "onContext:sopsEnv.touchId",
               "onCommand:sopsEnv.configureShell"
-            ]
+            ],
+            "when": "isMac"
           },
           {
             "id": "check",
@@ -213,8 +258,30 @@
         },
         {
           "command": "sopsEnv.useTouchId",
-          "when": "resourceFilename =~ /\\.enc\\.(env|ya?ml|json)$/ && resourceScheme == file",
+          "when": "isMac && resourceFilename =~ /\\.enc\\.(env|ya?ml|json)$/ && resourceScheme == file",
           "group": "z_commands"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "sopsEnv.installTools",
+          "when": "isMac"
+        },
+        {
+          "command": "sopsEnv.createKey",
+          "when": "isMac"
+        },
+        {
+          "command": "sopsEnv.configureShell",
+          "when": "isMac"
+        },
+        {
+          "command": "sopsEnv.enableTouchId",
+          "when": "isMac"
+        },
+        {
+          "command": "sopsEnv.useTouchId",
+          "when": "isMac"
         }
       ]
     }
@@ -222,7 +289,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "test:vscode": "npm run package && node test/e2e-editor.js && node test/e2e-text.js && node test/e2e-guide.js && node test/e2e-launch.js",
-    "package": "npx --yes @vscode/vsce package"
+    "package": "for target in darwin-arm64 darwin-x64 linux-x64 linux-arm64; do npx --yes @vscode/vsce package --target $target || exit 1; done"
   },
   "activationEvents": [
     "onStartupFinished",

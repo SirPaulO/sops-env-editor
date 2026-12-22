@@ -122,7 +122,12 @@ async function checkShell(shell) {
   const content = profile ? await fs.readFile(profile.file, "utf8").catch(() => "") : "";
   return /^\s*(export|set\s+-\S+)\s+SOPS_AGE_KEY(_CMD|_FILE)?[=\s]/m.test(content)
     ? { ok: true, detail: `Key configured in ${profile.file}` }
-    : { ok: false, detail: "Touch ID is not enabled. If your Mac does not have it, set up the terminal to use the password." };
+    : {
+      ok: false,
+      detail: isMac
+        ? "Touch ID is not enabled. If your Mac does not have it, set up the terminal to use the password."
+        : `The terminal cannot find the key. Save it in ${defaultKeyFile()} or set SOPS_AGE_KEY_CMD.`,
+    };
 }
 
 // Same order as sops: SOPS_CONFIG, the closest .sops.yaml going up from the file, and last the rules in ~/.config. undefined if there are none.
