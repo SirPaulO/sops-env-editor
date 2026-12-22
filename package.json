@@ -1,0 +1,199 @@
+{
+  "name": "sops-dotenv-editor",
+  "displayName": "SOPS Dotenv Editor",
+  "description": "Edita .env encriptados con SOPS y los usa para correr y debuggear, sin escribir texto plano en disco.",
+  "version": "0.1.0",
+  "publisher": "SirPaulO",
+  "private": true,
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "main": "./extension.js",
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "sopsEnv.editor",
+        "displayName": "SOPS Env",
+        "selector": [
+          {
+            "filenamePattern": "*.enc.env"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "commands": [
+      {
+        "command": "sopsEnv.openGuide",
+        "title": "Abrir guía de configuración",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.check",
+        "title": "Verificar configuración",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.installTools",
+        "title": "Instalar sops y age",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.createKey",
+        "title": "Crear clave en el Keychain",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.configureShell",
+        "title": "Configurar la terminal",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.createConfig",
+        "title": "Crear reglas de encriptación",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.copyPublicKey",
+        "title": "Copiar mi clave pública",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.encryptFile",
+        "title": "Encriptar un .env",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.addLaunch",
+        "title": "Agregar a launch.json",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.showLaunch",
+        "title": "Mostrar configuración",
+        "category": "SOPS Env"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "setup",
+        "title": "Configurar SOPS Env",
+        "description": "Prepará tu máquina para usar .env encriptados.",
+        "steps": [
+          {
+            "id": "tools",
+            "title": "Instalar sops y age",
+            "description": "Son los programas que encriptan y desencriptan.\n[Instalar](command:sopsEnv.installTools)\nCuando termine la instalación, actualizá el estado.\n[Ya los instalé](command:sopsEnv.check)",
+            "media": {
+              "markdown": "media/guia/tools.md"
+            },
+            "completionEvents": [
+              "onContext:sopsEnv.tools"
+            ]
+          },
+          {
+            "id": "key",
+            "title": "Crear tu clave",
+            "description": "Se guarda en el Keychain de macOS, nunca en un archivo. Guardá una copia en tu gestor de contraseñas.\n[Crear clave](command:sopsEnv.createKey)",
+            "media": {
+              "markdown": "media/guia/key.md"
+            },
+            "completionEvents": [
+              "onContext:sopsEnv.key"
+            ]
+          },
+          {
+            "id": "shell",
+            "title": "Configurar la terminal",
+            "description": "Agrega SOPS_AGE_KEY_CMD al archivo de inicio de tu shell (zsh, bash o fish) para usar sops en la terminal.\n[Configurar terminal](command:sopsEnv.configureShell)",
+            "media": {
+              "markdown": "media/guia/shell.md"
+            },
+            "completionEvents": [
+              "onContext:sopsEnv.shell"
+            ]
+          },
+          {
+            "id": "config",
+            "title": "Definir quién puede desencriptar",
+            "description": "Crea ~/.secrets/.sops.yaml con tu clave pública.\n[Crear reglas](command:sopsEnv.createConfig)\n[Copiar mi clave pública](command:sopsEnv.copyPublicKey)",
+            "media": {
+              "markdown": "media/guia/config.md"
+            },
+            "completionEvents": [
+              "onContext:sopsEnv.config"
+            ]
+          },
+          {
+            "id": "check",
+            "title": "Verificar todo",
+            "description": "Encripta y desencripta un valor de prueba con tu configuración.\n[Verificar](command:sopsEnv.check)",
+            "media": {
+              "markdown": "media/guia/check.md"
+            },
+            "completionEvents": [
+              "onContext:sopsEnv.verified"
+            ]
+          },
+          {
+            "id": "encrypt",
+            "title": "Encriptar tu primer .env",
+            "description": "Convierte un .env en texto plano y lo abre en el editor.\n[Elegir archivo](command:sopsEnv.encryptFile)",
+            "media": {
+              "markdown": "media/guia/encrypt.md"
+            },
+            "completionEvents": [
+              "onContext:sopsEnv.encrypted"
+            ]
+          },
+          {
+            "id": "use",
+            "title": "Correr y debuggear",
+            "description": "Las variables se pasan al proceso en memoria. Agregá la configuración a un proyecto, o copiala donde la necesites.\n[Agregar a launch.json](command:sopsEnv.addLaunch)\n[Mostrar configuración](command:sopsEnv.showLaunch)",
+            "media": {
+              "markdown": "media/guia/use.md"
+            },
+            "completionEvents": [
+              "onContext:sopsEnv.launch"
+            ]
+          }
+        ]
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "sopsEnv.addLaunch",
+          "when": "explorerResourceIsFolder && resourceScheme == file",
+          "group": "z_commands"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:vscode": "npm run package && node test/e2e-editor.js && node test/e2e-guide.js && node test/e2e-launch.js",
+    "package": "npx --yes @vscode/vsce package"
+  },
+  "activationEvents": [
+    "onStartupFinished",
+    "onDebug"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SirPaulO/sops-env-editor.git"
+  }
+}

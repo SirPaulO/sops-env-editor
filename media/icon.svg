@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f3b57"/>
+      <stop offset="1" stop-color="#0f2033"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="52" fill="url(#bg)"/>
+  <path d="M84 116V84a44 44 0 0 1 88 0v32" fill="none" stroke="#e8eef5" stroke-width="20"/>
+  <rect x="44" y="108" width="168" height="108" rx="20" fill="#35d0a5"/>
+  <g fill="#0f2033">
+    <rect x="66" y="135" width="44" height="14" rx="7"/>
+    <rect x="66" y="175" width="44" height="14" rx="7"/>
+    <rect x="118" y="133" width="14" height="6" rx="3"/>
+    <rect x="118" y="145" width="14" height="6" rx="3"/>
+    <rect x="118" y="173" width="14" height="6" rx="3"/>
+    <rect x="118" y="185" width="14" height="6" rx="3"/>
+    <circle cx="149" cy="142" r="8"/><circle cx="170" cy="142" r="8"/><circle cx="191" cy="142" r="8"/>
+    <circle cx="149" cy="182" r="8"/><circle cx="170" cy="182" r="8"/><circle cx="191" cy="182" r="8"/>
+  </g>
+</svg>

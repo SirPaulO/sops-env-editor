@@ -1,0 +1,20 @@
+body { padding: 1rem; }
+.row { display: flex; gap: 0.5rem; margin-bottom: 0.35rem; min-height: 0.5rem; }
+input {
+  flex: 2;
+  min-width: 0;
+  padding: 0.3rem 0.5rem;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  font-family: var(--vscode-editor-font-family);
+}
+input:first-child { flex: 1; }
+button {
+  padding: 0.3rem 0.7rem;
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+  border: none;
+  cursor: pointer;
+}
+:focus-visible { outline: 1px solid var(--vscode-focusBorder); }
