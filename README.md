@@ -16,7 +16,7 @@ En Linux y Windows no está probada. El editor debería funcionar si `sops` ya e
 
 ## Instalar
 
-1. Descargá el `.vsix` de la [última versión](https://github.com/SirPaulO/sops-env-editor/releases/latest). En VS Code, abrí **Extensiones** → menú **…** → **Install from VSIX** y elegilo.
+1. Instalala desde el [Marketplace de VS Code](https://marketplace.visualstudio.com/items?itemName=SirPaulO.sops-dotenv-editor). También podés descargar el `.vsix` de la [última versión](https://github.com/SirPaulO/sops-env-editor/releases/latest) y elegirlo en **Extensiones** → menú **…** → **Install from VSIX**.
 2. En la paleta de comandos (`Cmd+Shift+P`), ejecutá **SOPS Env: Abrir guía de configuración**.
 3. Seguí los pasos. Cada uno se marca cuando queda listo.
 
