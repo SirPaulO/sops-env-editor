@@ -1,6 +1,6 @@
 body { padding: 1rem; }
 .row { display: flex; gap: 0.5rem; margin-bottom: 0.35rem; min-height: 0.5rem; }
-input {
+input, textarea {
   flex: 2;
   min-width: 0;
   padding: 0.3rem 0.5rem;
@@ -17,4 +17,6 @@ button {
   border: none;
   cursor: pointer;
 }
+textarea { display: block; box-sizing: border-box; width: 100%; height: calc(100vh - 5rem); margin-top: 0.5rem; resize: none; tab-size: 2; }
+.masked { -webkit-text-security: disc; }
 :focus-visible { outline: 1px solid var(--vscode-focusBorder); }

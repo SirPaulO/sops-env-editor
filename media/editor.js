@@ -1,4 +1,4 @@
-// No usar vscode.setState(): VS Code lo persiste en disco en texto plano.
+// Do not use vscode.setState(): VS Code persists it to disk in plaintext.
 const vscode = acquireVsCodeApi();
 const container = document.getElementById("rows");
 const revealed = new Set();
@@ -26,10 +26,10 @@ function variableRow(line, i) {
   let value = line.slice(at + 1);
   const update = () => { lines[i] = `${key}=${value}`; };
 
-  const name = input(key, "Nombre", (text) => { key = text; update(); });
-  const secret = input(value, `Valor de ${key}`, (text) => { value = text; update(); });
+  const name = input(key, "Name", (text) => { key = text; update(); });
+  const secret = input(value, `Value of ${key}`, (text) => { value = text; update(); });
   secret.type = revealed.has(key) ? "text" : "password";
-  // Un <input> descarta los saltos de línea; en dotenv, SOPS los representa como \n.
+  // An <input> drops line breaks; in dotenv, SOPS represents them as \n.
   secret.addEventListener("paste", (event) => {
     const text = event.clipboardData.getData("text").replace(/\r?\n$/, "");
     if (!/[\r\n]/.test(text)) return;
@@ -37,10 +37,10 @@ function variableRow(line, i) {
     secret.setRangeText(text.replace(/\r?\n/g, "\\n"), secret.selectionStart, secret.selectionEnd, "end");
     secret.dispatchEvent(new Event("input"));
   });
-  const toggle = button(revealed.has(key) ? "Ocultar" : "Mostrar", `Mostrar u ocultar ${key}`, () => {
+  const toggle = button(revealed.has(key) ? "Hide" : "Show", `Show or hide ${key}`, () => {
     const show = secret.type === "password";
     secret.type = show ? "text" : "password";
-    toggle.textContent = show ? "Ocultar" : "Mostrar";
+    toggle.textContent = show ? "Hide" : "Show";
     show ? revealed.add(key) : revealed.delete(key);
   });
   return [name, secret, toggle];
@@ -53,9 +53,9 @@ function render() {
     row.className = "row";
     if (line === "") return row;
     const cells = line.startsWith("#")
-      ? [input(line, "Comentario", (text) => { lines[i] = text.startsWith("#") ? text : `#${text}`; })]
+      ? [input(line, "Comment", (text) => { lines[i] = text.startsWith("#") ? text : `#${text}`; })]
       : variableRow(line, i);
-    row.append(...cells, button("Borrar", `Borrar ${line.split("=")[0]}`, () => {
+    row.append(...cells, button("Delete", `Delete ${line.split("=")[0]}`, () => {
       lines.splice(i, 1);
       send();
       render();

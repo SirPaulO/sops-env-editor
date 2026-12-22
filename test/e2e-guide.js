@@ -1,25 +1,27 @@
-// Recorre la guía como alguien que recién instala la extensión, con HOME y Keychain falsos.
+// Walks through the guide like someone who just installed the extension, with a fake HOME and Keychain.
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
-const { filesWith, finish, sleep, until, withVSCode } = require("./driver");
+const { COMMAND, filesWith, finish, sleep, until, withVSCode } = require("./driver");
 
-const { home, env } = require("./fake-home")();
-const secrets = path.join(home, ".secrets");
+const { home, env, hasTouchId } = require("./fake-home")();
 const plain = path.join(home, ".env.demo.prod");
-fs.writeFileSync(plain, 'HOST="db.ejemplo.local" # nota\nPASS=CANARIO_GUIA\n');
+fs.writeFileSync(plain, 'HOST="db.example.local" # note\nPASS=GUIDE_CANARY\n');
+const plainYaml = path.join(home, "service.yaml");
+fs.writeFileSync(plainYaml, "db:\n  pass: GUIDE_CANARY\n");
 
 async function scenario({ page, webview, screenshot }) {
   const ROOT = ".monaco-workbench";
-  // Hace clic en el elemento visible cuyo texto coincide.
+  // Clicks the visible element with matching text.
   const click = (selector, text) => until(() => page.evaluate(`(() => {
     const element = [...document.querySelectorAll(${JSON.stringify(selector)})]
       .find((e) => e.offsetParent && e.textContent.trim() === ${JSON.stringify(text)});
     element?.click();
     return Boolean(element);
-  })()`, ROOT), `clic en "${text}"`);
+  })()`, ROOT), `click on "${text}"`);
   const sees = (text) => until(() => page.evaluate(
-    `document.body.innerText.replaceAll("\\u00a0", " ").includes(${JSON.stringify(text)})`, ROOT), `ver "${text}"`);
+    `document.body.innerText.replaceAll("\\u00a0", " ").includes(${JSON.stringify(text)})`, ROOT), `see "${text}"`);
   const BUTTON = ".monaco-button, .monaco-text-button";
   const step = async (title, button) => {
     const open = await page.evaluate(`[...document.querySelectorAll("${BUTTON}")].some((e) => e.offsetParent && e.textContent.trim() === ${JSON.stringify(button)})`, ROOT);
@@ -30,55 +32,159 @@ async function scenario({ page, webview, screenshot }) {
   const focusInput = () => page.evaluate(
     `(() => { const i = document.querySelector(".quick-input-widget input[type=text]"); i.focus(); i.select(); return true; })()`, ROOT);
 
-  // Seguridad: si no se está usando el Keychain falso, no seguir.
-  await until(() => fs.existsSync(path.join(home, "security.log")), "uso del Keychain falso");
+  // Safety: do not continue unless the fake Keychain is in use.
+  await until(() => fs.existsSync(path.join(home, "security.log")), "use of the fake Keychain");
 
-  await sees("SOPS Env: Falta la clave de age.");
-  await click(BUTTON, "Configurar");
-  await sees("Instalar sops y age");
-  await screenshot("guia");
+  await sees("SOPS Env: The age key is missing.");
+  await click(BUTTON, "Set Up");
+  await sees("Install sops and age");
+  await screenshot("guide");
 
-  await step("Crear tu clave", "Crear clave");
-  await sees("Guardá una copia en tu gestor de contraseñas.");
+  await step("Create Your Backup Key", "Create Key");
+  await sees("Save a copy in your password manager.");
   await sleep(300);
-  await screenshot("clave");
-  await click(BUTTON, "Cancel"); // no se copia: usaría el portapapeles real
-  await step("Configurar la terminal", "Configurar terminal");
-  await until(() => fs.existsSync(path.join(home, ".zshrc")), ".zshrc");
-  await step("Definir quién puede desencriptar", "Crear reglas");
-  await until(() => fs.existsSync(path.join(secrets, ".sops.yaml")), ".sops.yaml");
-  await step("Verificar todo", "Verificar");
-  await sees("Encriptar y desencriptar funciona");
-  await screenshot("verificado");
+  await screenshot("key");
+  await click(BUTTON, "Cancel"); // not copied: it would use the real clipboard
+  await step("Choose Who Can Decrypt", "Create Rules");
+  await until(() => fs.existsSync(path.join(home, ".config", "sops", "config.yaml")), "rules");
+  if (hasTouchId) {
+    await step("Enable Touch ID", "Use Touch ID");
+    await sees("Touch ID enabled.");
+    await screenshot("touch-id");
+    assert.ok(!fs.existsSync(path.join(home, ".zshrc")));
+  } else {
+    console.log("WARNING: no age-plugin-se, testing with the password");
+    await step("Enable Touch ID", "Use Password");
+    await until(() => fs.existsSync(path.join(home, ".zshrc")), ".zshrc");
+  }
+  await step("Check Everything", "Check");
+  await sees("Encryption and decryption work");
+  await screenshot("checked");
   await click(BUTTON, "OK");
   const done = `new Set([...document.querySelectorAll("[data-done-step-id].complete")].map((e) => e.dataset.doneStepId)).size`;
-  await until(async () => await page.evaluate(done, ROOT) === 5, "cinco pasos tildados");
+  await until(async () => await page.evaluate(done, ROOT) === 5, "five steps ticked");
 
-  await step("Encriptar tu primer .env", "Elegir archivo");
-  await sees("Elegí el .env en texto plano");
+  await step("Encrypt Your First File", "Choose File");
+  await sees("Choose the plaintext file (.env, YAML or JSON)");
   await focusInput();
   await page.type(plain);
   await sleep(1000);
-  await screenshot("dialogo");
+  await screenshot("dialog");
   await enter();
-  await sees("Nombre del archivo encriptado");
+  await sees("Save the encrypted file");
   await sleep(500);
   await focusInput();
   await enter();
-  await sees("Encriptado y verificado: demo.prod.enc.env");
-  await screenshot("encriptado");
+  await sees("Encrypted and verified: demo.prod.enc.env");
+  assert.ok(fs.existsSync(path.join(home, "demo.prod.enc.env")));
+  await screenshot("encrypted");
   assert.ok(fs.existsSync(plain));
-  await click(BUTTON, "Borrar original");
-  await until(() => !fs.existsSync(plain), "borrado del original");
+  await click(BUTTON, "Delete Original");
+  await until(() => !fs.existsSync(plain), "original deleted");
 
   const view = await webview();
   const values = await until(() => view.evaluate(`JSON.stringify([...document.querySelectorAll("#rows input")].map((i) => i.value))`), "editor");
-  assert.deepEqual(JSON.parse(values), ["HOST", "db.ejemplo.local", "PASS", "CANARIO_GUIA"]);
+  assert.deepEqual(JSON.parse(values), ["HOST", "db.example.local", "PASS", "GUIDE_CANARY"]);
+
+  await page.press("p", COMMAND);
+  await sleep(500);
+  await focusInput();
+  await page.type(">SOPS Env: Encrypt a File");
+  await sleep(1000);
+  await enter();
+  await sees("Choose the plaintext file");
+  await focusInput();
+  await page.type(plainYaml);
+  await sleep(1000);
+  await enter();
+  await sees("Save the encrypted file");
+  await sleep(500);
+  // Another folder, and without the suffix: it is added.
+  await focusInput();
+  await page.type(path.join(home, "service"));
+  await sleep(1000);
+  await enter();
+  await sees("Encrypted: service.enc.yaml");
+  await sees("SOPS may change the YAML formatting.");
+  await screenshot("encrypted-yaml");
+  await click(BUTTON, "Delete Original");
+  await until(() => !fs.existsSync(plainYaml), "original YAML deleted");
+  assert.match(fs.readFileSync(path.join(home, "service.enc.yaml"), "utf8"), /pass: ENC\[/);
+
+  const theirs = execFileSync("age-keygen", ["-y"], { input: execFileSync("age-keygen", { stdio: ["ignore", "pipe", "ignore"] }) }).toString().trim();
+  await page.press("p", COMMAND);
+  await sleep(500);
+  await focusInput();
+  await page.type(">SOPS Env: Share a File");
+  await sleep(1000);
+  await enter();
+  await sees("Choose the encrypted file to share");
+  await focusInput();
+  await page.type(path.join(home, "service.enc.yaml"));
+  await sleep(1000);
+  await enter();
+  await sees("Public key of the person you are sharing with");
+  await focusInput();
+  await page.type("AGE-SECRET-KEY-1ABC");
+  await sees("This is a private key.");
+  await focusInput();
+  await page.type(theirs);
+  await sleep(500);
+  await screenshot("share");
+  await enter();
+  await sees("Save the shared copy");
+  await sleep(500);
+  await focusInput();
+  await enter();
+  await sees("Encrypted for both of you:");
+  assert.ok(fs.readFileSync(path.join(home, "service.shared.enc.yaml"), "utf8").includes(theirs));
+
+  // The only path that writes plaintext, and only after confirming.
+  const decrypted = path.join(home, "service.yaml");
+  await page.press("p", COMMAND);
+  await sleep(500);
+  await focusInput();
+  await page.type(">SOPS Env: Decrypt a File");
+  await sleep(1000);
+  await enter();
+  await sees("Choose the encrypted file");
+  await focusInput();
+  await page.type(path.join(home, "service.enc.yaml"));
+  await sleep(1000);
+  await enter();
+  await sees("Save the secrets in plaintext?");
+  await sleep(300);
+  await screenshot("decrypt");
+  await click(BUTTON, "Decrypt");
+  await sees("Save the decrypted file");
+  assert.ok(!fs.existsSync(decrypted));
+  await sleep(500);
+  await focusInput();
+  await enter();
+  await sees("Saved in plaintext:");
+  assert.equal(fs.readFileSync(decrypted, "utf8"), "db:\n    pass: GUIDE_CANARY\n");
+  assert.equal(fs.statSync(decrypted).mode & 0o777, 0o600);
+  fs.rmSync(decrypted); // any other copy makes the final check fail
+
+  if (hasTouchId) {
+    await page.press("p", COMMAND);
+    await sleep(500);
+    await focusInput();
+    await page.type(">SOPS Env: Use Touch ID for a File");
+    await sleep(1000);
+    await enter();
+    await sees("Choose the encrypted file");
+    await focusInput();
+    await page.type(path.join(home, "service.enc.yaml"));
+    await sleep(1000);
+    await enter();
+    await sees("service.enc.yaml now opens with Touch ID.");
+  }
 }
 
 finish(withVSCode(home, env, scenario).then(() => {
-  assert.deepEqual(filesWith(home, "CANARIO_GUIA"), []);
-  const key = fs.readFileSync(path.join(home, "keychain-falso"), "utf8").trim();
-  assert.deepEqual(filesWith(home, key), [path.join(home, "keychain-falso")]);
-  console.log("OK: guía completa, sin secretos ni clave en disco");
+  assert.deepEqual(filesWith(home, "GUIDE_CANARY"), []);
+  const key = fs.readFileSync(path.join(home, "fake-keychain"), "utf8").trim();
+  assert.deepEqual(filesWith(home, key), [path.join(home, "fake-keychain")]);
+  console.log("OK: guide completed, no secrets or key on disk");
 }), home);

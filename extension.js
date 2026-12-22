@@ -12,7 +12,7 @@ class SopsEnvProvider {
   }
 
   async openCustomDocument(uri, { backupId }) {
-    if (uri.scheme !== "file") throw new Error("Solo se pueden editar archivos locales.");
+    if (uri.scheme !== "file") throw new Error("Only local files can be edited.");
     let state;
     try {
       state = backupId
@@ -33,18 +33,20 @@ class SopsEnvProvider {
       if (message.type === "ready") this.render(document);
       if (message.type === "edit") this.edit(document, message.lines);
     });
+    const isTable = envfile.formatOf(document.uri.fsPath) === "dotenv";
     const asset = (name) => webview.asWebviewUri(vscode.Uri.joinPath(this.media, name));
     webview.html = `<!DOCTYPE html>
-<html lang="es">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src ${webview.cspSource}">
   <link rel="stylesheet" href="${asset("editor.css")}">
 </head>
 <body>
-  <div id="rows"></div>
-  <button id="add">Agregar variable</button>
-  <script src="${asset("editor.js")}"></script>
+  ${isTable
+    ? '<div id="rows"></div>\n  <button id="add">Add variable</button>'
+    : '<button id="toggle">Show</button>\n  <textarea class="masked" aria-label="Content" spellcheck="false" autocomplete="off" wrap="off" readonly></textarea>'}
+  <script src="${asset(isTable ? "editor.js" : "text.js")}"></script>
 </body>
 </html>`;
   }
@@ -60,7 +62,7 @@ class SopsEnvProvider {
       this.render(document);
     };
     document.lines = lines;
-    this.changes.fire({ document, label: "Editar", undo: () => apply(before), redo: () => apply(lines) });
+    this.changes.fire({ document, label: "Edit", undo: () => apply(before), redo: () => apply(lines) });
   }
 
   async saveCustomDocument(document) {
@@ -92,8 +94,8 @@ exports.activate = (context) => {
         try {
           return await launch.resolve(config, envfile.readVariables);
         } catch (error) {
-          // undefined cancela el inicio: sin los secretos, la app tomaría el .env local.
-          guide.warn(`No se inició "${config.name}": ${error.code === "ENOENT" ? "no existe el archivo encriptado." : error.message}`);
+          // undefined cancels the launch: without the secrets, the app would fall back to the local .env.
+          guide.warn(`"${config.name}" was not started: ${error.code === "ENOENT" ? "the encrypted file does not exist." : error.message}`);
         }
       },
     }),

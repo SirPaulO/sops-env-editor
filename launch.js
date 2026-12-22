@@ -1,17 +1,18 @@
-// Configuraciones de launch.json que reciben las variables encriptadas. Sin dependencia de VS Code para poder testearlo.
+// launch.json configurations that receive the encrypted variables. No VS Code dependency, so it can be tested.
 const fs = require("node:fs/promises");
+const os = require("node:os");
 const path = require("node:path");
 
-// Va dentro de "env" porque launch.json marca como error las propiedades que no conoce.
+// Lives inside "env" because launch.json flags unknown properties as errors.
 const VARIABLE = "SOPS_ENV_FILE";
 const CLONABLE = ["debugpy", "python", "node", "pwa-node"];
 
 const readText = (file) => fs.readFile(file, "utf8").catch(() => "");
 
-// La terminal integrada recibiría los secretos escritos en la línea de comandos.
+// The integrated terminal would get the secrets typed into the command line.
 const common = { request: "launch", cwd: "${workspaceFolder}", console: "internalConsole" };
 
-// launch.json admite comentarios y comas finales.
+// launch.json allows comments and trailing commas.
 function parseConfigurations(text) {
   const json = text
     .replace(/("(?:\\.|[^"\\])*")|\/\/.*|\/\*[\s\S]*?\*\//g, "$1")
@@ -20,7 +21,7 @@ function parseConfigurations(text) {
   try {
     return JSON.parse(json).configurations ?? [];
   } catch {
-    throw new Error("El launch.json del proyecto tiene un error de sintaxis. Corregilo y volvé a intentar.");
+    throw new Error("The project's launch.json has a syntax error. Fix it and try again.");
   }
 }
 
@@ -28,7 +29,7 @@ async function pythonTemplates(dir) {
   const [pyproject, requirements, manage] = await Promise.all(
     ["pyproject.toml", "requirements.txt", "manage.py"].map((name) => readText(path.join(dir, name))));
   const python = { type: "debugpy", ...common, justMyCode: false };
-  // Con varios proyectos abiertos, el intérprete elegido en VS Code puede ser de otro.
+  // With several projects open, the interpreter selected in VS Code may belong to another one.
   for (const venv of [".venv", "venv"]) {
     const interpreter = `${venv}/bin/python`;
     if (!python.python && await fs.access(path.join(dir, interpreter)).then(() => true, () => false)) {
@@ -49,7 +50,7 @@ async function pythonTemplates(dir) {
   if (manage) {
     templates.push({ ...python, name: "Django", program: "${workspaceFolder}/manage.py", args: ["runserver", "--noreload"], django: true });
   }
-  if (pyproject || requirements || manage) templates.push({ ...python, name: "Python: archivo actual", program: "${file}" });
+  if (pyproject || requirements || manage) templates.push({ ...python, name: "Python: current file", program: "${file}" });
   return templates;
 }
 
@@ -64,7 +65,7 @@ async function nodeTemplates(dir) {
   }));
 }
 
-// Primero las que el proyecto ya usa: conservan su módulo, argumentos e intérprete.
+// The ones the project already uses come first: they keep their module, arguments and interpreter.
 async function options(dir) {
   const existing = parseConfigurations(await readText(path.join(dir, ".vscode", "launch.json")));
   const clones = existing
@@ -79,52 +80,62 @@ const withSecrets = (config, file) => {
   return { name: `${name} (${path.basename(file, ".enc.env")})`, ...rest, env: { ...rest.env, [VARIABLE]: file } };
 };
 
-// Adapta la configuración de un proyecto para el launch.json de una carpeta que lo contiene.
+// Adapts a project's configuration for the launch.json of a folder that contains it.
 function relocate(config, folder, project) {
   const relative = path.relative(folder, project);
   if (!relative) return config;
-  // cwd explícito: si falta, el debugger usaría la carpeta abierta.
+  // Explicit cwd: without it, the debugger would use the open folder.
   const complete = { ...config, cwd: config.cwd ?? "${workspaceFolder}" };
   const moved = JSON.parse(JSON.stringify(complete).replaceAll("${workspaceFolder}", `\${workspaceFolder}/${relative}`));
   return { ...moved, name: `${path.basename(project)}: ${config.name}` };
 }
 
-// Para quien prefiere copiarla a mano: el comando de terminal, la línea clave y ejemplos completos.
+// Path for launch.json, without the user name when the file is in the home folder.
+function reference(file) {
+  const relative = path.relative(os.homedir(), file);
+  return relative.startsWith("..") ? file : `\${userHome}/${relative}`;
+}
+
+const terminalPath = (file) => {
+  const short = reference(file).replace("${userHome}", "~");
+  return /^[\w~/.@%+=:,-]+$/.test(short) ? short : `'${file.replaceAll("'", `'\\''`)}'`;
+};
+
+// For copying by hand: the terminal command, the key line and full examples.
 function snippet(file) {
-  const reference = `\${userHome}/.secrets/${file}`;
   const examples = [
     { name: "Python", type: "debugpy", ...common, module: "uvicorn", args: ["main:app"] },
     { name: "Node", type: "node", ...common, runtimeExecutable: "npm", runtimeArgs: ["run", "dev"] },
-  ].map((config) => JSON.stringify(withSecrets(config, reference), null, 4));
+  ].map((config) => JSON.stringify(withSecrets(config, reference(file)), null, 4));
   const code = (language, text) => `\`\`\`${language}\n${text}\n\`\`\``;
-  return `# Usar ${file}
+  return `# Using ${path.basename(file)}
 
-## Desde una terminal, en la carpeta del proyecto
+## From a terminal, in the project folder
 
-${code("bash", `sops exec-env ~/.secrets/${file} 'COMANDO'`)}
+${code("bash", `sops exec-env ${terminalPath(file)} 'COMMAND'`)}
 
-## En un launch.json que ya tengas
+## In an existing launch.json
 
-Agregá esta línea a cualquier configuración de Python o Node:
+Add this line to any Python or Node configuration:
 
-${code("json", `"env": { "${VARIABLE}": "${reference}" }`)}
+${code("json", `"env": { "${VARIABLE}": "${reference(file)}" }`)}
 
-## Configuraciones nuevas
+## New configurations
 
-Copiá la que necesites dentro de "configurations", en .vscode/launch.json, y ajustá qué se ejecuta.
+Copy the one you need into "configurations" in .vscode/launch.json, and adjust what it runs.
 
 ${examples.map((example) => code("json", example)).join("\n\n")}
 `;
 }
 
-// Agrega al final de "configurations" sin tocar el resto: launch.json suele tener comentarios.
+// Appends to "configurations" without touching the rest: launch.json often has comments.
 function insert(text, config) {
   const json = JSON.stringify(config, null, 4).replace(/^/gm, "        ");
   if (!text.trim()) return `{\n    "version": "0.2.0",\n    "configurations": [\n${json}\n    ]\n}\n`;
   let depth = 0;
-  let key; // última clave leída en el primer nivel
-  let start = -1; // posición después del "[" de configurations
-  let last = -1; // posición después de la última configuración
+  let key; // last key read at the top level
+  let start = -1; // position after the "[" of configurations
+  let last = -1; // position after the last configuration
   for (const { 0: token, index } of text.matchAll(/\/\/.*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|[{}[\]]/g)) {
     if (token[0] === "/") continue;
     if (token[0] === '"') {
@@ -141,16 +152,16 @@ function insert(text, config) {
       }
     }
   }
-  throw new Error('launch.json no tiene una lista "configurations". Agregala y volvé a intentar.');
+  throw new Error('launch.json has no "configurations" list. Add one and try again.');
 }
 
-// Al iniciar el debug: reemplaza la referencia al archivo por sus variables, solo en memoria.
+// When debugging starts: replaces the file reference with its variables, in memory only.
 async function resolve(config, readVariables) {
   const { [VARIABLE]: file, ...env } = config.env ?? {};
   if (!file) return config;
-  if (config.type === "node-terminal") throw new Error('El tipo "node-terminal" expone los secretos en la terminal. Usá "node" con runtimeExecutable.');
-  // Ganan las encriptadas: a esta altura "env" ya puede traer las del .env local.
+  if (config.type === "node-terminal") throw new Error('The "node-terminal" type exposes the secrets in the terminal. Use "node" with runtimeExecutable.');
+  // Encrypted values win: by now "env" may already include the ones from the local .env.
   return { ...config, console: "internalConsole", env: { ...env, ...await readVariables(file) } };
 }
 
-module.exports = { insert, options, relocate, resolve, snippet, withSecrets };
+module.exports = { insert, options, reference, relocate, resolve, snippet, withSecrets };

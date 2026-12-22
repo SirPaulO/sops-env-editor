@@ -1,8 +1,8 @@
 {
   "name": "sops-dotenv-editor",
   "displayName": "SOPS Dotenv Editor",
-  "description": "Edita .env encriptados con SOPS y los usa para correr y debuggear, sin escribir texto plano en disco.",
-  "version": "0.1.0",
+  "description": "Edit .env, YAML and JSON files encrypted with SOPS, and use the .env ones to run and debug, without writing plaintext to disk.",
+  "version": "0.2.0",
   "publisher": "SirPaulO",
   "private": true,
   "license": "MIT",
@@ -29,7 +29,7 @@
         "displayName": "SOPS Env",
         "selector": [
           {
-            "filenamePattern": "*.enc.env"
+            "filenamePattern": "*.enc.{env,yaml,yml,json}"
           }
         ],
         "priority": "default"
@@ -38,67 +38,87 @@
     "commands": [
       {
         "command": "sopsEnv.openGuide",
-        "title": "Abrir guía de configuración",
+        "title": "Open Setup Guide",
         "category": "SOPS Env"
       },
       {
         "command": "sopsEnv.check",
-        "title": "Verificar configuración",
+        "title": "Check Setup",
         "category": "SOPS Env"
       },
       {
         "command": "sopsEnv.installTools",
-        "title": "Instalar sops y age",
+        "title": "Install sops and age",
         "category": "SOPS Env"
       },
       {
         "command": "sopsEnv.createKey",
-        "title": "Crear clave en el Keychain",
+        "title": "Create Key in the Keychain",
         "category": "SOPS Env"
       },
       {
         "command": "sopsEnv.configureShell",
-        "title": "Configurar la terminal",
+        "title": "Set Up the Terminal Without Touch ID",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.enableTouchId",
+        "title": "Enable Touch ID",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.useTouchId",
+        "title": "Use Touch ID for a File",
         "category": "SOPS Env"
       },
       {
         "command": "sopsEnv.createConfig",
-        "title": "Crear reglas de encriptación",
+        "title": "Create Encryption Rules",
         "category": "SOPS Env"
       },
       {
         "command": "sopsEnv.copyPublicKey",
-        "title": "Copiar mi clave pública",
+        "title": "Copy My Public Key",
         "category": "SOPS Env"
       },
       {
         "command": "sopsEnv.encryptFile",
-        "title": "Encriptar un .env",
+        "title": "Encrypt a File",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.shareFile",
+        "title": "Share a File",
+        "category": "SOPS Env"
+      },
+      {
+        "command": "sopsEnv.decryptFile",
+        "title": "Decrypt a File",
         "category": "SOPS Env"
       },
       {
         "command": "sopsEnv.addLaunch",
-        "title": "Agregar a launch.json",
+        "title": "Add to launch.json",
         "category": "SOPS Env"
       },
       {
         "command": "sopsEnv.showLaunch",
-        "title": "Mostrar configuración",
+        "title": "Show Configuration",
         "category": "SOPS Env"
       }
     ],
     "walkthroughs": [
       {
         "id": "setup",
-        "title": "Configurar SOPS Env",
-        "description": "Prepará tu máquina para usar .env encriptados.",
+        "title": "Set Up SOPS Env",
+        "description": "Get your machine ready to use encrypted files.",
         "steps": [
           {
             "id": "tools",
-            "title": "Instalar sops y age",
-            "description": "Son los programas que encriptan y desencriptan.\n[Instalar](command:sopsEnv.installTools)\nCuando termine la instalación, actualizá el estado.\n[Ya los instalé](command:sopsEnv.check)",
+            "title": "Install sops and age",
+            "description": "The programs that encrypt and decrypt.\n[Install](command:sopsEnv.installTools)\nWhen the installation finishes, update the status.\n[Already Installed](command:sopsEnv.check)",
             "media": {
-              "markdown": "media/guia/tools.md"
+              "markdown": "media/guide/tools.md"
             },
             "completionEvents": [
               "onContext:sopsEnv.tools"
@@ -106,43 +126,44 @@
           },
           {
             "id": "key",
-            "title": "Crear tu clave",
-            "description": "Se guarda en el Keychain de macOS, nunca en un archivo. Guardá una copia en tu gestor de contraseñas.\n[Crear clave](command:sopsEnv.createKey)",
+            "title": "Create Your Backup Key",
+            "description": "Stored in the macOS Keychain, never in a file. It is what lets you recover everything if you change Macs: save a copy in your password manager.\n[Create Key](command:sopsEnv.createKey)",
             "media": {
-              "markdown": "media/guia/key.md"
+              "markdown": "media/guide/key.md"
             },
             "completionEvents": [
               "onContext:sopsEnv.key"
             ]
           },
           {
-            "id": "shell",
-            "title": "Configurar la terminal",
-            "description": "Agrega SOPS_AGE_KEY_CMD al archivo de inicio de tu shell (zsh, bash o fish) para usar sops en la terminal.\n[Configurar terminal](command:sopsEnv.configureShell)",
-            "media": {
-              "markdown": "media/guia/shell.md"
-            },
-            "completionEvents": [
-              "onContext:sopsEnv.shell"
-            ]
-          },
-          {
             "id": "config",
-            "title": "Definir quién puede desencriptar",
-            "description": "Crea ~/.secrets/.sops.yaml con tu clave pública.\n[Crear reglas](command:sopsEnv.createConfig)\n[Copiar mi clave pública](command:sopsEnv.copyPublicKey)",
+            "title": "Choose Who Can Decrypt",
+            "description": "Creates ~/.config/sops/config.yaml with your public key.\n[Create Rules](command:sopsEnv.createConfig)\n[Copy My Public Key](command:sopsEnv.copyPublicKey)",
             "media": {
-              "markdown": "media/guia/config.md"
+              "markdown": "media/guide/config.md"
             },
             "completionEvents": [
               "onContext:sopsEnv.config"
             ]
           },
           {
-            "id": "check",
-            "title": "Verificar todo",
-            "description": "Encripta y desencripta un valor de prueba con tu configuración.\n[Verificar](command:sopsEnv.check)",
+            "id": "touchId",
+            "title": "Enable Touch ID",
+            "description": "Decrypt with your fingerprint, in the terminal too.\n[Use Touch ID](command:sopsEnv.enableTouchId)\nIf your Mac does not have Touch ID, the password is used instead.\n[Use Password](command:sopsEnv.configureShell)",
             "media": {
-              "markdown": "media/guia/check.md"
+              "markdown": "media/guide/touch-id.md"
+            },
+            "completionEvents": [
+              "onContext:sopsEnv.touchId",
+              "onCommand:sopsEnv.configureShell"
+            ]
+          },
+          {
+            "id": "check",
+            "title": "Check Everything",
+            "description": "Encrypts and decrypts a test value with your setup.\n[Check](command:sopsEnv.check)",
+            "media": {
+              "markdown": "media/guide/check.md"
             },
             "completionEvents": [
               "onContext:sopsEnv.verified"
@@ -150,10 +171,10 @@
           },
           {
             "id": "encrypt",
-            "title": "Encriptar tu primer .env",
-            "description": "Convierte un .env en texto plano y lo abre en el editor.\n[Elegir archivo](command:sopsEnv.encryptFile)",
+            "title": "Encrypt Your First File",
+            "description": "Encrypts a plaintext .env, YAML or JSON file and opens it in the editor.\n[Choose File](command:sopsEnv.encryptFile)",
             "media": {
-              "markdown": "media/guia/encrypt.md"
+              "markdown": "media/guide/encrypt.md"
             },
             "completionEvents": [
               "onContext:sopsEnv.encrypted"
@@ -161,10 +182,10 @@
           },
           {
             "id": "use",
-            "title": "Correr y debuggear",
-            "description": "Las variables se pasan al proceso en memoria. Agregá la configuración a un proyecto, o copiala donde la necesites.\n[Agregar a launch.json](command:sopsEnv.addLaunch)\n[Mostrar configuración](command:sopsEnv.showLaunch)",
+            "title": "Run and Debug",
+            "description": "The variables are passed to the process in memory. Add the configuration to a project, or copy it wherever you need it.\n[Add to launch.json](command:sopsEnv.addLaunch)\n[Show Configuration](command:sopsEnv.showLaunch)",
             "media": {
-              "markdown": "media/guia/use.md"
+              "markdown": "media/guide/use.md"
             },
             "completionEvents": [
               "onContext:sopsEnv.launch"
@@ -176,8 +197,23 @@
     "menus": {
       "explorer/context": [
         {
+          "command": "sopsEnv.shareFile",
+          "when": "resourceFilename =~ /\\.enc\\.(env|ya?ml|json)$/ && resourceScheme == file",
+          "group": "z_commands"
+        },
+        {
+          "command": "sopsEnv.decryptFile",
+          "when": "resourceFilename =~ /\\.enc\\.(env|ya?ml|json)$/ && resourceScheme == file",
+          "group": "z_commands"
+        },
+        {
           "command": "sopsEnv.addLaunch",
           "when": "explorerResourceIsFolder && resourceScheme == file",
+          "group": "z_commands"
+        },
+        {
+          "command": "sopsEnv.useTouchId",
+          "when": "resourceFilename =~ /\\.enc\\.(env|ya?ml|json)$/ && resourceScheme == file",
           "group": "z_commands"
         }
       ]
@@ -185,7 +221,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "test:vscode": "npm run package && node test/e2e-editor.js && node test/e2e-guide.js && node test/e2e-launch.js",
+    "test:vscode": "npm run package && node test/e2e-editor.js && node test/e2e-text.js && node test/e2e-guide.js && node test/e2e-launch.js",
     "package": "npx --yes @vscode/vsce package"
   },
   "activationEvents": [

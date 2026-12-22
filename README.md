@@ -1,144 +1,202 @@
 # SOPS Dotenv Editor
 
-Extensión de VS Code para trabajar con archivos `.env` encriptados con [SOPS](https://getsops.io) y [age](https://age-encryption.org), sin guardar los secretos en texto plano.
+VS Code extension for working with `.env`, YAML and JSON files encrypted with [SOPS](https://getsops.io) and [age](https://age-encryption.org), without storing secrets in plaintext.
 
-- **Editar:** abrís un `*.enc.env`, lo editás en una tabla con los valores ocultos y `Cmd+S` lo guarda encriptado.
-- **Correr y debuggear:** al dar F5, las variables se desencriptan en memoria y se pasan al proceso. Funciona con Python y JavaScript/TypeScript.
-- **Configurar:** una guía instala y prepara todo lo necesario, y avisa si falta algo.
+- **Edit:** open a `*.enc.env`, `*.enc.yaml`, `*.enc.yml` or `*.enc.json` file, edit it with its values hidden, and `Cmd+S` saves it encrypted.
+- **Run and debug:** when you press F5, the variables in the `.env` are decrypted in memory and passed to the process. Works with Python and JavaScript/TypeScript.
+- **Touch ID:** decrypt with your fingerprint. The Keychain key stays as a backup.
+- **Setup:** a guide installs and configures everything you need, and warns you if something is missing.
 
-## Requisitos
+## Requirements
 
-- macOS con [Homebrew](https://brew.sh)
-- VS Code 1.95 o superior
-- `sops` 3.12 o superior y `age` (la guía los instala)
+- macOS with [Homebrew](https://brew.sh)
+- VS Code 1.95 or later
+- `sops` 3.12 or later and `age` (the guide installs them)
+- For Touch ID: a Mac that has it and [`age-plugin-se`](https://github.com/remko/age-plugin-se) (the guide installs it; Homebrew requires macOS 26 or later)
 
-En Linux y Windows no está probada. El editor debería funcionar si `sops` ya encuentra tu clave (`SOPS_AGE_KEY_CMD`, `SOPS_AGE_KEY_FILE` o `keys.txt`), pero la clave y la terminal se configuran a mano.
+It has not been tested on Linux or Windows. The editor should work if `sops` can already find your key (`SOPS_AGE_KEY_CMD`, `SOPS_AGE_KEY_FILE` or `keys.txt`), but the key and the terminal must be set up by hand.
 
-## Instalar
+## Install
 
-1. Instalala desde el [Marketplace de VS Code](https://marketplace.visualstudio.com/items?itemName=SirPaulO.sops-dotenv-editor). También podés descargar el `.vsix` de la [última versión](https://github.com/SirPaulO/sops-env-editor/releases/latest) y elegirlo en **Extensiones** → menú **…** → **Install from VSIX**.
-2. En la paleta de comandos (`Cmd+Shift+P`), ejecutá **SOPS Env: Abrir guía de configuración**.
-3. Seguí los pasos. Cada uno se marca cuando queda listo.
+1. Install it from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=SirPaulO.sops-dotenv-editor). You can also download the `.vsix` from the [latest release](https://github.com/SirPaulO/sops-env-editor/releases/latest) and select it in **Extensions** → **…** menu → **Install from VSIX**.
+2. In the Command Palette (`Cmd+Shift+P`), run **SOPS Env: Open Setup Guide**.
+3. Follow the steps. Each one is ticked when it is done.
 
-Cuando macOS pida autorización para usar tu clave, elegí **Permitir**. Con **Permitir siempre**, otros programas podrían leerla sin avisarte.
+When macOS asks for your password to use the Keychain key, choose **Allow**. With **Always Allow**, other programs could read it without you noticing.
 
-## Uso
+## Touch ID
 
-### Encriptar un `.env`
+**SOPS Env: Enable Touch ID** creates a post-quantum key in the Secure Enclave, your Mac's security chip, and adds it to your encryption rules. macOS asks for your password one last time to do this. From then on your fingerprint is used, in the terminal too, without `SOPS_AGE_KEY_CMD`: if it was in your shell, it is removed.
 
-Ejecutá **SOPS Env: Encriptar un .env** y elegí el archivo. El resultado queda en `~/.secrets/NOMBRE.enc.env`.
+- **Backup:** the Touch ID key cannot be copied or moved to another Mac. The Keychain key still opens every file, so keep a copy of it.
+- **Files you already had:** they keep asking for the password. Right-click them in the Explorer → **Use Touch ID for a File**. New files use your fingerprint from the start, unless they have their own `.sops.yaml` without your Touch ID key.
+- **Shared files:** anyone who encrypts something for your Touch ID key needs a recent version of `age`, such as the one in Homebrew. They do not need `age-plugin-se`.
+- **Without Touch ID:** run **SOPS Env: Set Up the Terminal Without Touch ID** and the password is used.
 
-Se quitan las comillas y los comentarios al final de cada línea, porque SOPS los tomaría como parte del valor. Las referencias como `${OTRA}` no se resuelven: escribí el valor final.
+## Usage
 
-### Editar
+### Encrypt a file
 
-Abrí el archivo `*.enc.env` desde VS Code. Si pegás un valor de varias líneas, los saltos se guardan como `\n`.
+Run **SOPS Env: Encrypt a File** and choose a `.env`, YAML or JSON file. Save the result wherever you want, as `NAME.enc.env` (or `.enc.yaml`, `.enc.yml`, `.enc.json`). By default, it goes next to the original.
 
-### Correr y debuggear
+The rules in `~/.config/sops/config.yaml` are used, unless there is a `.sops.yaml` in the folder of the file or in one above it.
 
-**Agregarla a un proyecto:** hacé clic derecho sobre su carpeta en el explorador → **Agregar a launch.json**. También está en la paleta de comandos: usa la carpeta abierta si es un proyecto o te pide que elijas una.
+In `.env` files, quotes and trailing comments are removed, because SOPS would treat them as part of the value. References such as `${OTHER}` are not resolved: write the final value.
 
-Podés copiar una configuración que ya tengas o crear una para FastAPI, Django, un archivo de Python o un script de `package.json`. Si la ventana tiene varios proyectos adentro, te pregunta desde dónde la vas a usar, porque VS Code solo lee el `launch.json` de la carpeta abierta.
+### Decrypt a file
 
-**Copiarla a mano:** ejecutá **SOPS Env: Mostrar configuración**. Abre una pestaña con el comando de terminal y ejemplos para Python y Node.
+Right-click it in the Explorer → **Decrypt a File**, or run **SOPS Env: Decrypt a File**. It asks for confirmation and saves a **plaintext** copy where you choose, readable only by your user. The encrypted file does not change.
 
-Después elegila en **Run and Debug** y dale F5.
+You do not need this to edit, run or debug. If you use it, do not commit the copy, and delete it when you are done. In `.env` files, values with spaces or special characters are saved in quotes.
 
-En `launch.json` queda la ruta del archivo, nunca los valores:
+### Edit
+
+Open the encrypted file in VS Code.
+
+- **`.env`:** a table with one row per variable. If you paste a multi-line value, its line breaks are saved as `\n`.
+- **YAML and JSON:** the full text, masked until you click **Show**. `Tab` inserts two spaces and `Shift+Tab` leaves the field.
+
+### What SOPS changes in YAML and JSON
+
+SOPS rewrites the file, so it may look different when you open it again:
+
+- It changes indentation and quotes, and moves trailing comments to the line above.
+- It replaces YAML anchors (`&x` and `*x`) with copies of the content.
+- It writes unquoted values in their simplest form: `1.10` becomes `1.1` and `2024-01-02` becomes `2024-01-02T00:00:00Z`. Quote them if they must stay as text.
+
+The extension refuses to save cases that would lose data: numbers SOPS would round, YAML numbers with leading zeros, and custom YAML tags such as `!Ref`. It **does not detect them** inside inline `{ }` or `[ ]` in YAML.
+
+The root must be an object, not a list.
+
+### Run and debug
+
+Only works with `*.enc.env`, in any folder.
+
+**Add it to a project:** right-click its folder in the Explorer → **Add to launch.json**. It is also in the Command Palette: it uses the open folder if it is a project, or asks you to choose one.
+
+You can copy a configuration you already have or create one for FastAPI, Django, a Python file or a `package.json` script. If the window contains several projects, it asks where you will use it from, because VS Code only reads the `launch.json` of the open folder.
+
+**Copy it by hand:** run **SOPS Env: Show Configuration**. It opens a tab with the terminal command and examples for Python and Node.
+
+Then select it in **Run and Debug** and press F5.
+
+`launch.json` stores the file path, never the values:
 
 ```json
-"env": { "SOPS_ENV_FILE": "${userHome}/.secrets/NOMBRE.enc.env" }
+"env": { "SOPS_ENV_FILE": "${userHome}/PATH/NAME.enc.env" }
 ```
 
-### Desde una terminal
+### From a terminal
 
 ```bash
-sops exec-env ~/.secrets/NOMBRE.enc.env 'COMANDO'
+sops exec-env ~/PATH/NAME.enc.env 'COMMAND'
 ```
 
-### Compartir un archivo
+Decrypting does not need the rules. To encrypt or run `updatekeys` by hand on a file without its own `.sops.yaml`, tell sops where they are:
 
-Cada persona usa su propia clave.
+```bash
+SOPS_CONFIG=~/.config/sops/config.yaml sops updatekeys FILE
+```
 
-1. La otra persona ejecuta **SOPS Env: Copiar mi clave pública** y te la pasa.
-2. La agregás en `age`, dentro de `~/.secrets/.sops.yaml`, separada por coma.
-3. Desde esa carpeta, ejecutás `sops updatekeys NOMBRE.enc.env` y le pasás el archivo.
+Do not export that variable in your shell: it would override the rules of your repositories.
 
-Sacar a alguien de la lista no le quita lo que ya pudo ver: además hay que rotar las credenciales.
+### Share a file
 
-## Qué modifica en tu Mac
+Everyone uses their own key, so no private key is ever shared.
 
-Cada cambio se hace cuando apretás el botón correspondiente, salvo los datos internos de VS Code.
+1. The other person runs **SOPS Env: Copy My Public Key** and sends you the result.
+2. Right-click the encrypted file → **Share a File**, and paste it.
+3. Send them the copy it creates. It is encrypted for them and for everyone who could already open the original, which does not change.
 
-| Qué | Dónde | Cuándo |
+Whoever edits the copy, it stays readable for everyone: saving keeps the people a file is encrypted for.
+
+If you share often, create a folder with its own `.sops.yaml` that lists everyone's keys in `age`, separated by commas. New files saved there are encrypted for all of them. After changing the list, run `sops updatekeys FILE` on the existing ones. Do not add other people to `~/.config/sops/config.yaml`: they would be able to open everything you encrypt from then on.
+
+Removing someone does not undo what they may have already seen: you also need to rotate the credentials.
+
+## What it changes on your Mac
+
+Each change happens when you click the corresponding button, except for VS Code's internal data.
+
+| What | Where | When |
 |---|---|---|
-| Instala o actualiza `sops` y `age` | Homebrew | Instalar sops y age |
-| Guarda tu clave privada | Keychain, elemento `sops-age` | Crear clave |
-| Copia tu clave privada, solo si lo pedís, y la borra a los 60 segundos si VS Code sigue abierto | Portapapeles | Crear clave |
-| Agrega `SOPS_AGE_KEY_CMD`: el comando para pedir la clave, no la clave | `~/.zshrc`, `~/.bash_profile` (o `~/.bash_login` o `~/.profile`, si ya existen) o `~/.config/fish/config.fish`, según tu shell | Configurar terminal |
-| Crea la carpeta y las reglas de encriptación | `~/.secrets/.sops.yaml` | Crear reglas |
-| Crea los archivos encriptados | `~/.secrets/*.enc.env` | Encriptar un .env |
-| Borra el original en texto plano, si lo confirmás. No pasa por la papelera | El archivo que elegiste | Encriptar un .env |
-| Agrega una configuración | `.vscode/launch.json` del proyecto o de la carpeta abierta | Agregar a launch.json |
-| Guarda backups **encriptados** de los cambios sin guardar | Datos de VS Code | Al editar |
+| Installs or updates `sops`, `age` and `age-plugin-se` | Homebrew | Install sops and age, Enable Touch ID |
+| Stores your private key | Keychain, `sops-age` item | Create Key |
+| Copies your private key, only if you ask, and clears it after 60 seconds if VS Code is still open | Clipboard | Create Key |
+| Stores the reference to the Touch ID key. It only works on this Mac | `~/Library/Application Support/sops/age/keys.txt` | Enable Touch ID |
+| Adds the Touch ID key to the encryption rules | `~/.config/sops/config.yaml` | Enable Touch ID |
+| Adds the Touch ID key to one file | The file you chose | Use Touch ID for a File |
+| Creates an encrypted copy for someone else | The folder you choose | Share a File |
+| Removes `SOPS_AGE_KEY_CMD`, if it is the one the extension added | Your shell's startup file | Enable Touch ID |
+| Adds `SOPS_AGE_KEY_CMD`: the command that asks for the key, not the key | `~/.zshrc`, `~/.bash_profile` (or `~/.bash_login` or `~/.profile`, if they exist) or `~/.config/fish/config.fish`, depending on your shell | Only without Touch ID |
+| Creates the encryption rules | `~/.config/sops/config.yaml` | Create Rules |
+| Creates the encrypted file | The folder you choose | Encrypt a File |
+| Creates a **plaintext** copy, if you confirm | The folder you choose | Decrypt a File |
+| Deletes the plaintext original, if you confirm. It does not go to the Trash | The file you chose | Encrypt a File |
+| Adds a configuration | `.vscode/launch.json` in the project or the open folder | Add to launch.json |
+| Stores **encrypted** backups of unsaved changes | VS Code data | While editing |
 
-No reemplaza una clave, un `.sops.yaml` ni un archivo encriptado existentes. La extensión no hace conexiones de red propias: solo Homebrew, al instalar.
+It never replaces existing keys or encrypted files with new ones. The extension makes no network connections of its own: only Homebrew does, when installing.
 
-### Deshacer todo
+### Undo everything
 
-**Antes de borrar la clave**, asegurate de tener una copia o de no necesitar más los archivos: sin ella no se pueden desencriptar.
+**Before deleting the key**, make sure you have a copy or no longer need the files: they cannot be decrypted without it.
 
 ```bash
-security delete-generic-password -s sops-age   # clave
-brew uninstall sops age                        # programas
+security delete-generic-password -s sops-age          # key
+rm ~/Library/Application\ Support/sops/age/keys.txt   # Touch ID reference, if you had no other keys there
+brew uninstall sops age age-plugin-se                 # programs
 ```
 
-Después borrá la línea `SOPS_AGE_KEY_CMD` del archivo de inicio de tu shell, los archivos `.sops.yaml` y `*.enc.env` de `~/.secrets`, las configuraciones de `launch.json` y la extensión.
+Then delete the `SOPS_AGE_KEY_CMD` line from your shell's startup file, `~/.config/sops/config.yaml`, your encrypted files, the `launch.json` configurations and the extension.
 
-## Restaurar la clave en otra Mac
+## Restore the key on another Mac
 
-Pegala cuando la pida (dos veces):
+Paste it when prompted (twice):
 
 ```bash
 security add-generic-password -a "$USER" -s sops-age -T "" -w
 ```
 
-## Seguridad
+If you migrated your files from the previous Mac, delete `~/Library/Application Support/sops/age/keys.txt`: that Touch ID key does not work on the new one. Then enable Touch ID again and remove the old key (`age1tagpq1...`) from `~/.config/sops/config.yaml`.
 
-- El texto plano viaja entre la extensión y `sops` por memoria, nunca por archivos temporales.
-- Al debuggear, la salida va a **Debug Console**. En la terminal, VS Code escribiría los secretos en la línea de comandos.
-- Si no puede desencriptar, el debug no arranca.
-- Si el archivo cambió en disco desde que lo abriste, no lo pisa.
+## Security
 
-**Límites:**
+- Plaintext travels between the extension and `sops` in memory, never through temporary files. It is only written to disk if you run **Decrypt a File**.
+- When debugging, output goes to the **Debug Console**. In the terminal, VS Code would write the secrets on the command line.
+- If decryption fails, debugging does not start.
+- If the file changed on disk since you opened it, it is not overwritten.
 
-- No protege contra el portapapeles, la lectura de memoria del proceso ni una extensión maliciosa.
-- Las demás extensiones pueden ver las variables de una sesión de debug.
-- Las variables encriptadas le ganan al `.env` local, pero las que falten pueden salir de ese `.env`. Renombralo si apuntás a producción.
-- Si editaste el original en VS Code, puede quedar una copia en Local History. Se borra con **Local History: Delete All**.
-- Un build de frontend puede escribir valores en su salida, por ejemplo `NEXT_PUBLIC_*` en `.next`.
-- SOPS deja en texto plano las claves terminadas en `_unencrypted`.
+**Limits:**
 
-## Problemas comunes
+- It does not protect against the clipboard, reads of the process memory or a malicious extension.
+- Other extensions can see the variables of a debug session.
+- Encrypted variables take precedence over the local `.env`, but missing ones may come from it. Rename it if you are pointing at production.
+- If you edited the original in VS Code, a copy may remain in Local History. Delete it with **Local History: Delete All**.
+- A frontend build may write values to its output, for example `NEXT_PUBLIC_*` in `.next`.
+- SOPS leaves keys ending in `_unencrypted` in plaintext, as well as the names of all keys.
 
-| Problema | Solución |
+## Troubleshooting
+
+| Problem | Solution |
 |---|---|
-| Algo no funciona y no sabés qué | Ejecutá **SOPS Env: Verificar configuración** |
-| Al abrir el archivo se ve el texto encriptado | Cerralo y volvé a abrirlo: VS Code lo abrió antes de cargar la extensión |
-| La configuración no aparece en **Run and Debug** | VS Code solo lee el `launch.json` de la carpeta abierta. Al agregarla, elegí **Usarla desde esta ventana** |
-| Python no usa el entorno correcto | Agregá `"python"` a la configuración con la ruta del intérprete |
-| Querés usar otros nombres de archivo | Agregá el patrón a `workbench.editorAssociations` con el valor `sopsEnv.editor` y una regla en `.sops.yaml` |
+| It still asks for the password after enabling Touch ID | Restart VS Code and open new terminals. If it is a single file, run **Use Touch ID for a File** |
+| Something does not work and you do not know what | Run **SOPS Env: Check Setup** |
+| The file opens as encrypted text | Close it and open it again: VS Code opened it before loading the extension |
+| The configuration does not show up in **Run and Debug** | VS Code only reads the `launch.json` of the open folder. When adding it, choose **Use it from this window** |
+| Python does not use the right environment | Add `"python"` to the configuration with the interpreter path |
+| You want to use other file names | Add the pattern to `workbench.editorAssociations` with the value `sopsEnv.editor`, and a rule in `~/.config/sops/config.yaml` |
 
-## Desarrollo
+## Development
 
 ```bash
-npm run package      # genera el .vsix
-npm test             # tests unitarios; requieren sops y age
-npm run test:vscode  # macOS: recorridos en VS Code, con HOME y Keychain falsos
+npm run package      # builds the .vsix
+npm test             # unit tests; require sops and age
+npm run test:vscode  # macOS: end-to-end runs in VS Code, with a fake HOME and Keychain
 ```
 
-No tiene dependencias en runtime.
+No runtime dependencies.
 
-## Licencia
+## License
 
 [MIT](LICENSE)

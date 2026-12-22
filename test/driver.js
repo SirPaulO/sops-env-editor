@@ -1,12 +1,12 @@
-// Instala el .vsix en un VS Code real con perfil aislado y lo maneja por CDP.
-// No usa --extensionDevelopmentPath: en ese modo VS Code no escribe backups y la prueba no detectaría nada.
+// Installs the .vsix in a real VS Code with an isolated profile and drives it over CDP.
+// Does not use --extensionDevelopmentPath: in that mode VS Code writes no backups and the test would detect nothing.
 const assert = require("node:assert/strict");
 const { execFileSync, spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const APP = process.env.VSCODE_APP ?? "/Applications/Visual Studio Code.app";
-const PORT = 20000 + (process.pid % 20000); // permite correr pruebas en paralelo
+const PORT = 20000 + (process.pid % 20000); // lets tests run in parallel
 async function until(check, what) {
   for (let i = 0; i < 80; i++) {
     const result = await check();
@@ -23,7 +23,7 @@ const filesWith = (dir, text) => fs.readdirSync(dir, { recursive: true, withFile
     try {
       return fs.readFileSync(name).includes(text);
     } catch (error) {
-      if (error.code === "ENOENT") return false; // VS Code lo borró entre el listado y la lectura
+      if (error.code === "ENOENT") return false; // VS Code deleted it between listing and reading
       throw error;
     }
   });
@@ -49,18 +49,19 @@ async function connect(target) {
     socket.send(JSON.stringify({ id, method, params }));
   });
   await send("Runtime.enable");
-  await send("Emulation.setFocusEmulationEnabled", { enabled: true }); // no depender de qué ventana está al frente
+  await send("Emulation.setFocusEmulationEnabled", { enabled: true }); // do not depend on which window is in front
   return {
     send,
     type: (text) => send("Input.insertText", { text }),
     async press(key, modifiers = 0) {
-      const params = key === "Enter"
-        ? { key, code: key, windowsVirtualKeyCode: 13 }
+      const special = { Enter: 13, Tab: 9 }[key];
+      const params = special
+        ? { key, code: key, windowsVirtualKeyCode: special, modifiers }
         : { key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0), modifiers };
       await send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...params });
       await send("Input.dispatchKeyEvent", { type: "keyUp", ...params });
     },
-    // El contenido de un webview vive en un iframe interno: se evalúa en el contexto donde exista `root`.
+    // Webview content lives in an inner iframe: evaluate in the context where `root` exists.
     async evaluate(expression, root = "#rows .row") {
       for (const contextId of contexts) {
         const reply = await send("Runtime.evaluate", {
@@ -72,12 +73,12 @@ async function connect(target) {
   };
 }
 
-// Abre VS Code con `dir` como raíz del perfil, corre `scenario` y espera a que cierre.
+// Opens VS Code with `dir` as the profile root, runs `scenario` and waits for it to close.
 async function withVSCode(dir, baseEnv, scenario, folder) {
   const env = { ...baseEnv };
-  // Si se lanza desde una terminal de VS Code, estas variables rompen la instancia nueva.
+  // When launched from a VS Code terminal, these variables break the new instance.
   for (const key of Object.keys(env)) if (/^(VSCODE_|ELECTRON_)/.test(key)) delete env[key];
-  // Evita que VS Code recalcule el entorno con un shell de login, que ignoraría el PATH de la prueba.
+  // Keeps VS Code from resolving the environment with a login shell, which would ignore the test PATH.
   env.VSCODE_CLI = "1";
   const profile = [`--user-data-dir=${dir}/profile`, `--extensions-dir=${dir}/extensions`];
   const cli = (...args) => execFileSync(`${APP}/Contents/Resources/app/bin/code`, [...profile, ...args], { env, stdio: "ignore" });
@@ -89,7 +90,7 @@ async function withVSCode(dir, baseEnv, scenario, folder) {
     JSON.stringify({ "window.dialogStyle": "custom", "files.simpleDialog.enable": true }));
   const app = spawn(`${APP}/Contents/MacOS/Code`, [
     ...profile, `--remote-debugging-port=${PORT}`,
-    "--use-mock-keychain", // con un HOME falso, macOS mostraría un cartel de llavero no encontrado
+    "--use-mock-keychain", // with a fake HOME, macOS would show a keychain-not-found dialog
     "--disable-workspace-trust", "--skip-welcome",
     "--skip-release-notes", "--disable-updates", "--disable-telemetry",
     ...(folder ? [folder] : []),
@@ -102,10 +103,10 @@ async function withVSCode(dir, baseEnv, scenario, folder) {
     fs.writeFileSync(path.join(process.env.SCREENSHOTS, `${name}.png`), Buffer.from(data, "base64"));
   };
   try {
-    page = await connect(await until(async () => (await targets()).find((t) => t.type === "page"), "ventana"));
-    await sleep(5000); // carga de extensiones
+    page = await connect(await until(async () => (await targets()).find((t) => t.type === "page"), "window"));
+    await sleep(5000); // extension loading
     const webview = async () => connect(await until(
-      async () => (await targets()).find((t) => t.url.startsWith("vscode-webview://")), "webview"));
+      async () => (await targets()).find((t) => /^vscode-webview:.*extensionId=sirpaulo\./i.test(t.url)), "webview"));
     await scenario({ page, webview, cli, screenshot });
   } catch (error) {
     await screenshot("error");
