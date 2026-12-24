@@ -1,5 +1,6 @@
 // Edits with real keyboard input and searches the whole profile for the secret.
 const assert = require("node:assert/strict");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const envfile = require("../envfile");
@@ -51,6 +52,19 @@ async function scenario({ page, webview, cli, screenshot }) {
   await view.press("s", COMMAND);
   await until(async () => (await envfile.read(file)).lines[2] === "PASS=SECRET_CANARY\\nend", "multi-line paste");
   await screenshot("editor");
+
+  // Encrypted for someone else: the text editor shows it as it is on disk.
+  const theirs = path.join(dir, "theirs.enc.env");
+  const recipient = execFileSync("age-keygen", ["-y"], { input: execFileSync("age-keygen", { stdio: ["ignore", "pipe", "ignore"] }) }).toString().trim();
+  fs.writeFileSync(theirs, execFileSync("sops", ["encrypt", "--age", recipient, "--filename-override", theirs], { input: "A=1\n", cwd: dir }));
+  const ciphertext = fs.readFileSync(theirs, "utf8");
+  cli("--reuse-window", theirs);
+  await until(() => page.evaluate(`document.querySelector(".monaco-editor .view-lines")?.innerText.includes("A=ENC[AES256_GCM")`, ".monaco-workbench"), "ciphertext in the text editor");
+  await until(() => page.evaluate(`document.body.innerText.replaceAll("\\u00a0", " ").includes("SOPS could not decrypt")`, ".monaco-workbench"), "reason");
+  await sleep(1000);
+  assert.equal(await page.evaluate(`[...document.querySelectorAll(".tab")].filter((e) => e.innerText.includes("theirs.enc.env")).length`, ".monaco-workbench"), 1);
+  assert.equal(fs.readFileSync(theirs, "utf8"), ciphertext);
+  await screenshot("fallback");
 }
 
 finish(withVSCode(dir, process.env, scenario).then(() => {

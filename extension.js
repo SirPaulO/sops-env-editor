@@ -20,12 +20,20 @@ class SopsEnvProvider {
         : await envfile.read(uri.fsPath);
     } catch (error) {
       guide.warn(error.message);
-      throw error;
+      if (backupId) throw error; // the backup has unsaved changes: closing the editor would discard it
+      state = { failed: true, lines: [] };
     }
     return { uri, ...state, dispose() { this.lines = []; } };
   }
 
-  resolveCustomEditor(document, panel) {
+  async resolveCustomEditor(document, panel) {
+    if (document.failed) {
+      // Show the file as it is on disk, still encrypted.
+      const { viewColumn } = panel;
+      panel.dispose();
+      await vscode.commands.executeCommand("vscode.openWith", document.uri, "default", viewColumn);
+      return;
+    }
     const { webview } = panel;
     document.webview = webview;
     webview.options = { enableScripts: true, localResourceRoots: [this.media] };
