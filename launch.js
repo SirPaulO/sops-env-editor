@@ -70,7 +70,12 @@ async function options(dir) {
   const existing = parseConfigurations(await readText(path.join(dir, ".vscode", "launch.json")));
   const clones = existing
     .filter((config) => config.request === "launch" && CLONABLE.includes(config.type) && !config.env?.[VARIABLE])
-    .map(({ envFile, ...config }) => ({ ...config, console: "internalConsole" }));
+    .map(({ envFile, ...config }) => ({
+      ...config,
+      // Emptied, not removed: without it, debugpy loads the file in the python.envFile setting.
+      ...(envFile && /python|debugpy/.test(config.type) && { envFile: "" }),
+      console: "internalConsole",
+    }));
   const templates = [...await pythonTemplates(dir), ...await nodeTemplates(dir)];
   return [...clones.map((config) => ({ config, isClone: true })), ...templates.map((config) => ({ config, isClone: false }))];
 }

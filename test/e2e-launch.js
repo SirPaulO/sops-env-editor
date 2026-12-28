@@ -23,7 +23,7 @@ write("package.json", '{"scripts":{"dev":"node app.js"}}');
 write("app.js", `const h = require("crypto").createHash("sha256").update(process.env.PASS ?? "").digest("hex");
 require("fs").writeFileSync("node.out", h + " " + ("SOPS_ENV_FILE" in process.env));`);
 write("app.py", `import hashlib, os
-open("python.out", "w").write(hashlib.sha256(os.environ.get("PASS", "").encode()).hexdigest() + " " + str("SOPS_ENV_FILE" in os.environ).lower())`);
+open("python.out", "w").write(hashlib.sha256(os.environ.get("PASS", "").encode()).hexdigest() + " " + str("SOPS_ENV_FILE" in os.environ or "FALLBACK" in os.environ).lower())`);
 write(".env", "PASS=local\n"); // the Python extension loads it by itself: the encrypted value must win
 write(".vscode/launch.json", `{
     "configurations": [
@@ -34,6 +34,9 @@ write(".vscode/launch.json", `{
 `);
 
 fs.mkdirSync(path.join(root, ".vscode"));
+// Loaded by the Python extension when a configuration has no envFile.
+fs.writeFileSync(path.join(root, ".vscode", "settings.json"), '{ "python.envFile": "${workspaceFolder}/.env.tests" }');
+fs.writeFileSync(path.join(root, ".env.tests"), "FALLBACK=1\n");
 fs.writeFileSync(path.join(root, ".vscode", "launch.json"), JSON.stringify({
   configurations: [{ name: "Broken", type: "node", request: "launch", program: "${workspaceFolder}/back/api/app.js", env: { SOPS_ENV_FILE: "/does/not/exist.enc.env" } }],
 }));

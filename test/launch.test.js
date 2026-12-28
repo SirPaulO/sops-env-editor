@@ -40,18 +40,24 @@ test("adapts the configuration for the folder that contains the project", async 
   assert.equal(launch.relocate(config, root, root), config);
 });
 
-test("copies existing configurations without the terminal or envFile", async (t) => {
+test("copies existing configurations without the terminal or the envFile content", async (t) => {
   const choices = await launch.options(project(t, { ".vscode/launch.json": `{ // note
   "configurations": ${JSON.stringify([
     { name: "API", type: "debugpy", request: "launch", module: "uvicorn", envFile: "x", env: { A: "1" }, console: "integratedTerminal" },
+    { name: "Plain", type: "debugpy", request: "launch", module: "x" },
+    { name: "Node", type: "node", request: "launch", program: "x.js", envFile: "x" },
     { name: "Attach", type: "debugpy", request: "attach" },
     { name: "Already set", type: "node", request: "launch", env: { SOPS_ENV_FILE: "x" } },
     { name: "Chrome // not a comment,]", type: "chrome", request: "launch" },
   ])}, /* end */
 }` }));
   assert.deepEqual(choices.map(({ config }) => launch.withSecrets(config, "/s/demo.enc.env")), [{
-    name: "API (demo)", type: "debugpy", request: "launch", module: "uvicorn", console: "internalConsole",
+    name: "API (demo)", type: "debugpy", request: "launch", module: "uvicorn", envFile: "", console: "internalConsole",
     env: { A: "1", SOPS_ENV_FILE: "/s/demo.enc.env" },
+  }, {
+    name: "Plain (demo)", type: "debugpy", request: "launch", module: "x", console: "internalConsole", env: { SOPS_ENV_FILE: "/s/demo.enc.env" },
+  }, {
+    name: "Node (demo)", type: "node", request: "launch", program: "x.js", console: "internalConsole", env: { SOPS_ENV_FILE: "/s/demo.enc.env" },
   }]);
 });
 
